@@ -1,0 +1,6 @@
+rules:
+  - name: Lab5 uchebnyi API token
+    id: custom.lab5.api-token
+    pattern: '\b(LAB5_(?:KOSTYA|DIMA|NASTYA|LARISA)_[A-Za-z0-9]{32})\b'
+    min_entropy: 3.0
+    confidence: high

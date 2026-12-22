@@ -1,0 +1,82 @@
+image: python:3.12-slim
+stages:
+  - secrets
+  - build
+  - test
+  - sast
+  - deploy
+before_script:
+  - python -m pip install --no-index -r requirements.txt
+build_job:
+  stage: build
+  script:
+    - python tools.py build
+  artifacts:
+    paths:
+      - dist/application.zip
+    expire_in: 1 week
+test_job:
+  stage: test
+  dependencies:
+    - build_job
+  script:
+    - python -m unittest discover -s tests -v
+    - python tools.py smoke dist/application.zip
+deploy_job:
+  stage: deploy
+  dependencies:
+    - build_job
+  script:
+    - python tools.py deploy
+  artifacts:
+    paths:
+      - deploy/
+    expire_in: 1 week
+
+sast_job:
+  stage: sast
+  image:
+    name: sonarsource/sonar-scanner-cli@sha256:47956b669bf486bdad919e1cbd0533223515aa0b6d1d31763e5a3754942df6d7
+    entrypoint: [""]
+  before_script: []
+  dependencies: []
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: sonar-scanner
+    paths:
+      - .sonar/cache/
+  script:
+    - bash ci/sast.sh
+  artifacts:
+    when: always
+    paths:
+      - sast-results.json
+      - sast-summary.log
+      - .scannerwork/report-task.txt
+    expire_in: never
+  allow_failure: false
+
+secret_scan:
+  stage: secrets
+  image:
+    name: practice5-kingfisher:2.19.1
+    pull_policy: never
+  before_script: []
+  dependencies: []
+  variables:
+    GIT_DEPTH: "0"
+    GIT_STRATEGY: clone
+    GIT_SUBMODULE_STRATEGY: none
+  script:
+    - python ci/secret_scan.py
+  artifacts:
+    when: always
+    paths:
+      - kingfisher.json
+      - kingfisher.log
+      - dojo-import.json
+      - secret-summary.json
+    expire_in: never
+  allow_failure: false
